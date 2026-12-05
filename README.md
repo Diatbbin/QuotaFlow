@@ -15,7 +15,7 @@ Spare tokens are `token_limit + transfer_balance - tokens_used`. A transfer move
 - Fly.io (deployment)
 
 ## Architecture for transfer feature
-<img width="1568" height="784" alt="Screenshot_105" src="https://github.com/user-attachments/assets/5df39f81-742e-4678-9cc8-da5e275280cb" />
+<img width="1545" height="805" alt="Screenshot_107" src="https://github.com/user-attachments/assets/743ca68e-4a0f-4891-ada3-2fa6435b39e3" />
 
 ## Prerequisites for curl demo (testing the live app)
 
