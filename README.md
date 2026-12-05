@@ -14,6 +14,9 @@ Spare tokens are `token_limit + transfer_balance - tokens_used`. A transfer move
 - Redis, Asynq (async transfer email notifications)
 - Fly.io (deployment)
 
+## Architecture for transfer feature
+<img width="1532" height="769" alt="Screenshot_103" src="https://github.com/user-attachments/assets/c0d3bef4-b16c-4650-b9de-22f408d72ba4" />
+
 ## Prerequisites for curl demo (testing the live app)
 
 - [jq](https://jqlang.org/) (for readable curl output)
