@@ -4,6 +4,8 @@ Go REST API that simulates per-user AI tool token quotas and spare token transfe
 
 Each user can register AI tools (e.g. ChatGPT) with a token limit. Users can transfer unused tokens to another user's tool of the **same type** (e.g. from ChatGPT to ChatGPT)
 
+Spare tokens are `token_limit + transfer_balance - tokens_used`. A transfer moves spare tokens by changing `transfer_balance` only.
+
 ## Tech stack
 
 - Go, Gin
@@ -34,7 +36,7 @@ All routes except `POST /users` and `POST /users/login` require the user to be l
 | POST   | `/ai-tools`                 | Create AI tool (`token_limit` min 1)                                                                         |
 | GET    | `/ai-tools`                 | List your AI tools, query using `page_id` (min 1), `page_size` (5–10)                                        |
 | GET    | `/ai-tools/:id`             | Get a specific AI tool owned by the current user                                                             |
-| PUT    | `/ai-tools/:id`             | Update `token_limit` (min 0)                                                                                 |
+| PUT    | `/ai-tools/:id`             | Update the subscription `token_limit` (min 0). Does not change `transfer_balance`                            |
 | PUT    | `/ai-tools/:id/tokens-used` | Update `tokens_used` (min 0)                                                                                 |
 | DELETE | `/ai-tools/:id`             | Delete AI tool                                                                                               |
 | POST   | `/token-transfers`          | Transfer spare tokens (min 1), using `from_ai_tool_id`, `to_ai_tool_id`, `tokens` |
@@ -144,7 +146,8 @@ curl --max-time 90 -s "$BASE_URL/ai-tools/$USER1_AI_TOOL_ID" \
 - Sender must own the source AI tool
 - Cannot transfer to yourself
 - Both tools must be the same type (e.g. both `chatgpt`)
-- Sender must have enough spare tokens (`token_limit - tokens_used`)
+- Sender must have enough spare tokens (`token_limit + transfer_balance - tokens_used`)
+- A transfer changes `transfer_balance` only. `token_limit` is the subscription allowance and stays the same
 
 user1 sends 50 spare tokens to user2. After a successful transfer, user2 should receive an email at `$USER2_EMAIL`.
 
@@ -161,7 +164,7 @@ curl --max-time 90 -s -X POST "$BASE_URL/token-transfers" \
 
 ### Update a tool
 
-Update token limit (e.g. 800):
+Update the subscription token limit (e.g. 800). Tokens already transferred stay in `transfer_balance`:
 
 ```bash
 curl --max-time 90 -s -X PUT "$BASE_URL/ai-tools/$USER1_AI_TOOL_ID" \

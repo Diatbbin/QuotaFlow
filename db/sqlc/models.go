@@ -9,12 +9,13 @@ import (
 )
 
 type AiTool struct {
-	ID         int64     `json:"id"`
-	Username   string    `json:"username"`
-	Tool       string    `json:"tool"`
-	TokenLimit int64     `json:"token_limit"`
-	TokensUsed int64     `json:"tokens_used"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID              int64     `json:"id"`
+	Username        string    `json:"username"`
+	Tool            string    `json:"tool"`
+	TokenLimit      int64     `json:"token_limit"`
+	TransferBalance int64     `json:"transfer_balance"`
+	TokensUsed      int64     `json:"tokens_used"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 type TokenTransfer struct {

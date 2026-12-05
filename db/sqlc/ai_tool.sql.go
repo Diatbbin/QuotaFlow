@@ -9,26 +9,27 @@ import (
 	"context"
 )
 
-const addAiToolTokenLimit = `-- name: AddAiToolTokenLimit :one
+const addAiToolTransferBalance = `-- name: AddAiToolTransferBalance :one
 UPDATE ai_tools
-SET token_limit = token_limit + $1
+SET transfer_balance = transfer_balance + $1
 WHERE id = $2
-RETURNING id, username, tool, token_limit, tokens_used, created_at
+RETURNING id, username, tool, token_limit, transfer_balance, tokens_used, created_at
 `
 
-type AddAiToolTokenLimitParams struct {
+type AddAiToolTransferBalanceParams struct {
 	Amount int64 `json:"amount"`
 	ID     int64 `json:"id"`
 }
 
-func (q *Queries) AddAiToolTokenLimit(ctx context.Context, arg AddAiToolTokenLimitParams) (AiTool, error) {
-	row := q.db.QueryRowContext(ctx, addAiToolTokenLimit, arg.Amount, arg.ID)
+func (q *Queries) AddAiToolTransferBalance(ctx context.Context, arg AddAiToolTransferBalanceParams) (AiTool, error) {
+	row := q.db.QueryRowContext(ctx, addAiToolTransferBalance, arg.Amount, arg.ID)
 	var i AiTool
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
 		&i.Tool,
 		&i.TokenLimit,
+		&i.TransferBalance,
 		&i.TokensUsed,
 		&i.CreatedAt,
 	)
@@ -43,7 +44,7 @@ INSERT INTO ai_tools (
 ) VALUES (
     $1, $2, $3
 )
-RETURNING id, username, tool, token_limit, tokens_used, created_at
+RETURNING id, username, tool, token_limit, transfer_balance, tokens_used, created_at
 `
 
 type CreateAiToolParams struct {
@@ -60,6 +61,7 @@ func (q *Queries) CreateAiTool(ctx context.Context, arg CreateAiToolParams) (AiT
 		&i.Username,
 		&i.Tool,
 		&i.TokenLimit,
+		&i.TransferBalance,
 		&i.TokensUsed,
 		&i.CreatedAt,
 	)
@@ -82,7 +84,7 @@ func (q *Queries) DeleteAiTool(ctx context.Context, arg DeleteAiToolParams) erro
 }
 
 const getAiTool = `-- name: GetAiTool :one
-SELECT id, username, tool, token_limit, tokens_used, created_at FROM ai_tools
+SELECT id, username, tool, token_limit, transfer_balance, tokens_used, created_at FROM ai_tools
 WHERE id = $1 LIMIT 1
 `
 
@@ -94,6 +96,7 @@ func (q *Queries) GetAiTool(ctx context.Context, id int64) (AiTool, error) {
 		&i.Username,
 		&i.Tool,
 		&i.TokenLimit,
+		&i.TransferBalance,
 		&i.TokensUsed,
 		&i.CreatedAt,
 	)
@@ -101,7 +104,7 @@ func (q *Queries) GetAiTool(ctx context.Context, id int64) (AiTool, error) {
 }
 
 const getAiToolForUpdate = `-- name: GetAiToolForUpdate :one
-SELECT id, username, tool, token_limit, tokens_used, created_at FROM ai_tools
+SELECT id, username, tool, token_limit, transfer_balance, tokens_used, created_at FROM ai_tools
 WHERE id = $1 LIMIT 1
 FOR NO KEY UPDATE
 `
@@ -114,6 +117,7 @@ func (q *Queries) GetAiToolForUpdate(ctx context.Context, id int64) (AiTool, err
 		&i.Username,
 		&i.Tool,
 		&i.TokenLimit,
+		&i.TransferBalance,
 		&i.TokensUsed,
 		&i.CreatedAt,
 	)
@@ -121,7 +125,7 @@ func (q *Queries) GetAiToolForUpdate(ctx context.Context, id int64) (AiTool, err
 }
 
 const listAiTools = `-- name: ListAiTools :many
-SELECT id, username, tool, token_limit, tokens_used, created_at FROM ai_tools
+SELECT id, username, tool, token_limit, transfer_balance, tokens_used, created_at FROM ai_tools
 WHERE username = $1
 ORDER BY id
 LIMIT $2 OFFSET $3
@@ -147,6 +151,7 @@ func (q *Queries) ListAiTools(ctx context.Context, arg ListAiToolsParams) ([]AiT
 			&i.Username,
 			&i.Tool,
 			&i.TokenLimit,
+			&i.TransferBalance,
 			&i.TokensUsed,
 			&i.CreatedAt,
 		); err != nil {
@@ -167,7 +172,7 @@ const updateAiToolTokenLimit = `-- name: UpdateAiToolTokenLimit :one
 UPDATE ai_tools
 SET token_limit = $1
 WHERE id = $2 AND username = $3
-RETURNING id, username, tool, token_limit, tokens_used, created_at
+RETURNING id, username, tool, token_limit, transfer_balance, tokens_used, created_at
 `
 
 type UpdateAiToolTokenLimitParams struct {
@@ -184,6 +189,7 @@ func (q *Queries) UpdateAiToolTokenLimit(ctx context.Context, arg UpdateAiToolTo
 		&i.Username,
 		&i.Tool,
 		&i.TokenLimit,
+		&i.TransferBalance,
 		&i.TokensUsed,
 		&i.CreatedAt,
 	)
@@ -194,7 +200,7 @@ const updateAiToolTokensUsed = `-- name: UpdateAiToolTokensUsed :one
 UPDATE ai_tools
 SET tokens_used = $1
 WHERE id = $2 AND username = $3
-RETURNING id, username, tool, token_limit, tokens_used, created_at
+RETURNING id, username, tool, token_limit, transfer_balance, tokens_used, created_at
 `
 
 type UpdateAiToolTokensUsedParams struct {
@@ -211,6 +217,7 @@ func (q *Queries) UpdateAiToolTokensUsed(ctx context.Context, arg UpdateAiToolTo
 		&i.Username,
 		&i.Tool,
 		&i.TokenLimit,
+		&i.TransferBalance,
 		&i.TokensUsed,
 		&i.CreatedAt,
 	)

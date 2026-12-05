@@ -23,9 +23,9 @@ WHERE username = $1
 ORDER BY id
 LIMIT $2 OFFSET $3;
 
--- name: AddAiToolTokenLimit :one
+-- name: AddAiToolTransferBalance :one
 UPDATE ai_tools
-SET token_limit = token_limit + sqlc.arg(amount)
+SET transfer_balance = transfer_balance + sqlc.arg(amount)
 WHERE id = sqlc.arg(id)
 RETURNING *;
 

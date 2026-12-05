@@ -88,6 +88,10 @@ func TestTransferTokensTx(t *testing.T) {
 	fmt.Printf(">> Final spare tokens: t1: %v, t2: %v\n", db.SpareTokens(updated1), db.SpareTokens(updated2))
 	require.Equal(t, db.SpareTokens(aiTool1)-int64(n)*tokens, db.SpareTokens(updated1))
 	require.Equal(t, db.SpareTokens(aiTool2)+int64(n)*tokens, db.SpareTokens(updated2))
+	require.Equal(t, aiTool1.TokenLimit, updated1.TokenLimit)
+	require.Equal(t, aiTool2.TokenLimit, updated2.TokenLimit)
+	require.Equal(t, aiTool1.TransferBalance-int64(n)*tokens, updated1.TransferBalance)
+	require.Equal(t, aiTool2.TransferBalance+int64(n)*tokens, updated2.TransferBalance)
 }
 
 func TestTransferTokensTxDeadlock(t *testing.T) {
@@ -185,4 +189,33 @@ func TestTransferTokensTxDifferentAiTool(t *testing.T) {
 		Tokens:       1,
 	})
 	require.ErrorIs(t, err, db.ErrTransferDifferentAiTool)
+}
+
+func TestSubscriptionLimitKeepsTransferBalance(t *testing.T) {
+	store := db.NewStore(testDB)
+
+	tool := util.RandomTool()
+	from := createAiToolForRandomUser(t, tool)
+	to := createAiToolForRandomUser(t, tool)
+
+	result, err := store.TransferTokensTx(context.Background(), db.TransferTokensTxParams{
+		FromAiToolID: from.ID,
+		ToAiToolID:   to.ID,
+		Tokens:       50,
+	})
+	require.NoError(t, err)
+	require.Equal(t, from.TokenLimit, result.FromAiTool.TokenLimit)
+	require.Equal(t, to.TokenLimit, result.ToAiTool.TokenLimit)
+	require.Equal(t, int64(-50), result.FromAiTool.TransferBalance)
+	require.Equal(t, int64(50), result.ToAiTool.TransferBalance)
+
+	updated, err := store.UpdateAiToolTokenLimit(context.Background(), db.UpdateAiToolTokenLimitParams{
+		TokenLimit: to.TokenLimit + 100,
+		ID:         to.ID,
+		Username:   to.Username,
+	})
+	require.NoError(t, err)
+	require.Equal(t, to.TokenLimit+100, updated.TokenLimit)
+	require.Equal(t, int64(50), updated.TransferBalance)
+	require.Equal(t, db.SpareTokens(result.ToAiTool)+100, db.SpareTokens(updated))
 }

@@ -13,8 +13,12 @@ var (
 	ErrTransferDifferentAiTool = errors.New("transfers must be between the same ai tool")
 )
 
+func Allowance(a AiTool) int64 {
+	return a.TokenLimit + a.TransferBalance
+}
+
 func SpareTokens(a AiTool) int64 {
-	return a.TokenLimit - a.TokensUsed
+	return Allowance(a) - a.TokensUsed
 }
 
 type Store struct {
@@ -102,11 +106,11 @@ func (store *Store) TransferTokensTx(ctx context.Context, arg TransferTokensTxPa
 		}
 
 		if arg.FromAiToolID < arg.ToAiToolID {
-			result.FromAiTool, result.ToAiTool, err = shiftTokenLimits(
+			result.FromAiTool, result.ToAiTool, err = shiftTransferBalances(
 				ctx, q, arg.FromAiToolID, -arg.Tokens, arg.ToAiToolID, arg.Tokens,
 			)
 		} else {
-			result.ToAiTool, result.FromAiTool, err = shiftTokenLimits(
+			result.ToAiTool, result.FromAiTool, err = shiftTransferBalances(
 				ctx, q, arg.ToAiToolID, arg.Tokens, arg.FromAiToolID, -arg.Tokens,
 			)
 		}
@@ -134,7 +138,7 @@ func lockAiTools(
 	return
 }
 
-func shiftTokenLimits(
+func shiftTransferBalances(
 	ctx context.Context,
 	q *Queries,
 	aiToolID1 int64,
@@ -142,7 +146,7 @@ func shiftTokenLimits(
 	aiToolID2 int64,
 	delta2 int64,
 ) (aiTool1 AiTool, aiTool2 AiTool, err error) {
-	aiTool1, err = q.AddAiToolTokenLimit(ctx, AddAiToolTokenLimitParams{
+	aiTool1, err = q.AddAiToolTransferBalance(ctx, AddAiToolTransferBalanceParams{
 		ID:     aiToolID1,
 		Amount: delta1,
 	})
@@ -150,7 +154,7 @@ func shiftTokenLimits(
 		return
 	}
 
-	aiTool2, err = q.AddAiToolTokenLimit(ctx, AddAiToolTokenLimitParams{
+	aiTool2, err = q.AddAiToolTransferBalance(ctx, AddAiToolTransferBalanceParams{
 		ID:     aiToolID2,
 		Amount: delta2,
 	})

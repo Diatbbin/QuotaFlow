@@ -153,11 +153,15 @@ func (server *Server) updateAiToolTokenLimit(ctx *gin.Context) {
 			ctx.JSON(http.StatusNotFound, errorResponse(err))
 			return
 		}
+		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code.Name() == "check_violation" {
+			ctx.JSON(http.StatusBadRequest, errorResponse(err))
+			return
+		}
 		ctx.JSON(http.StatusInternalServerError, errorResponse(err))
 		return
 	}
 
-	ctx.JSON(http.StatusOK, toAiToolResponse(aiTool, fmt.Sprintf("ai tool %s token limit updated to %d successfully for user %s", aiTool.Tool, req.TokenLimit, authPayload.Username)))
+	ctx.JSON(http.StatusOK, toAiToolResponse(aiTool, fmt.Sprintf("ai tool %s subscription token limit updated to %d successfully for user %s", aiTool.Tool, req.TokenLimit, authPayload.Username)))
 }
 
 type updateAiToolTokensUsedRequest struct {
