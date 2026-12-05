@@ -1,6 +1,6 @@
 # QuotaFlow
 
-Go REST API that simulates per-user AI tool token quotas and spare token transfers between users
+Go REST API that simulates per-user AI tool token and spare token transfers between users
 
 Each user can register AI tools (e.g. ChatGPT) with a token limit. Users can transfer unused tokens to another user's tool of the **same type** (e.g. from ChatGPT to ChatGPT)
 
