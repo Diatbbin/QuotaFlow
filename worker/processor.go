@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"time"
 
 	"github.com/hibiken/asynq"
 	log "github.com/rs/zerolog/log"
@@ -20,12 +21,13 @@ type TaskProcessor interface {
 }
 
 type RedisTaskProcessor struct {
-	server     *asynq.Server
-	store      *db.Store
-	mailSender mail.MailSender
+	server      *asynq.Server
+	store       *db.Store
+	mailSender  mail.MailSender
+	distributor Distributor
 }
 
-func NewRedisTaskProcessor(redisOpt asynq.RedisClientOpt, store *db.Store, mailSender mail.MailSender) *RedisTaskProcessor {
+func NewRedisTaskProcessor(redisOpt asynq.RedisClientOpt, store *db.Store, mailSender mail.MailSender, distributor Distributor) *RedisTaskProcessor {
 	server := asynq.NewServer(
 		redisOpt,
 		asynq.Config{
@@ -44,14 +46,24 @@ func NewRedisTaskProcessor(redisOpt asynq.RedisClientOpt, store *db.Store, mailS
 	)
 
 	return &RedisTaskProcessor{
-		server:     server,
-		store:      store,
-		mailSender: mailSender,
+		server:      server,
+		store:       store,
+		mailSender:  mailSender,
+		distributor: distributor,
 	}
 }
 
 func (processor *RedisTaskProcessor) Start() error {
+	go processor.dispatchPendingTransferEmails()
 	mux := asynq.NewServeMux()
 	mux.HandleFunc(TaskSendTransferEmail, processor.ProcessTaskSendTransferEmail)
 	return processor.server.Start(mux)
+}
+
+func (processor *RedisTaskProcessor) dispatchPendingTransferEmails() {
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		processor.enqueuePendingTransferEmails(context.Background())
+	}
 }

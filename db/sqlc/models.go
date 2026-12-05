@@ -5,6 +5,7 @@
 package db
 
 import (
+	"database/sql"
 	"time"
 )
 
@@ -25,6 +26,18 @@ type TokenTransfer struct {
 	// Unused tokens moved to a colleague
 	Tokens    int64     `json:"tokens"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// Email job written in the same transaction as the transfer. The worker retries until it is sent or failed
+type TransferEmailOutbox struct {
+	ID                int64         `json:"id"`
+	TransferID        sql.NullInt64 `json:"transfer_id"`
+	RecipientUsername string        `json:"recipient_username"`
+	SenderEmail       string        `json:"sender_email"`
+	Tokens            int64         `json:"tokens"`
+	Status            string        `json:"status"`
+	CreatedAt         time.Time     `json:"created_at"`
+	UpdatedAt         time.Time     `json:"updated_at"`
 }
 
 type User struct {

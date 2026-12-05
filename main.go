@@ -36,7 +36,7 @@ func main() {
 	distributor := worker.NewRedisTaskDistributor(redisOpt)
 	store := db.NewStore(conn)
 	mailSender := mail.NewGmailSender(config.EmailSenderName, config.EmailSenderAddr, config.EmailPassword)
-	go runTaskProcessor(redisOpt, store, mailSender)
+	go runTaskProcessor(redisOpt, store, mailSender, distributor)
 	
 	server, err := server.NewServer(store, config, distributor)
 	if err != nil {
@@ -55,8 +55,8 @@ func main() {
 	}
 }
 
-func runTaskProcessor(redisOpt asynq.RedisClientOpt, store *db.Store, mailSender mail.MailSender) {
-	processor := worker.NewRedisTaskProcessor(redisOpt, store, mailSender)
+func runTaskProcessor(redisOpt asynq.RedisClientOpt, store *db.Store, mailSender mail.MailSender, distributor worker.Distributor) {
+	processor := worker.NewRedisTaskProcessor(redisOpt, store, mailSender, distributor)
 
 	log.Info().Msg("Starting task processor")
 	err := processor.Start()

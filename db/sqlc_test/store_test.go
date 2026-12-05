@@ -2,8 +2,10 @@ package sqlc_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"testing"
+	"time"
 
 	db "github.com/diatbbin/QuotaFlow/db/sqlc"
 	"github.com/stretchr/testify/require"
@@ -218,4 +220,117 @@ func TestSubscriptionLimitKeepsTransferBalance(t *testing.T) {
 	require.Equal(t, to.TokenLimit+100, updated.TokenLimit)
 	require.Equal(t, int64(50), updated.TransferBalance)
 	require.Equal(t, db.SpareTokens(result.ToAiTool)+100, db.SpareTokens(updated))
+}
+
+func TestTransferWritesEmailOutbox(t *testing.T) {
+	store := db.NewStore(testDB)
+
+	tool := util.RandomTool()
+	from := createAiToolForRandomUser(t, tool)
+	to := createAiToolForRandomUser(t, tool)
+	sender, err := store.GetUser(context.Background(), from.Username)
+	require.NoError(t, err)
+
+	result, err := store.TransferTokensTx(context.Background(), db.TransferTokensTxParams{
+		FromAiToolID:      from.ID,
+		ToAiToolID:        to.ID,
+		Tokens:            50,
+		RecipientUsername: to.Username,
+		SenderEmail:       sender.Email,
+	})
+	require.NoError(t, err)
+	require.NotZero(t, result.EmailOutbox.ID)
+	require.Equal(t, "pending", result.EmailOutbox.Status)
+	require.Equal(t, to.Username, result.EmailOutbox.RecipientUsername)
+	require.Equal(t, sender.Email, result.EmailOutbox.SenderEmail)
+	require.Equal(t, int64(50), result.EmailOutbox.Tokens)
+	require.True(t, result.EmailOutbox.TransferID.Valid)
+	require.Equal(t, result.Transfer.ID, result.EmailOutbox.TransferID.Int64)
+
+	_, err = testDB.ExecContext(context.Background(),
+		`UPDATE ai_tools SET tokens_used = token_limit + transfer_balance WHERE id = $1`, from.ID)
+	require.NoError(t, err)
+
+	_, err = store.TransferTokensTx(context.Background(), db.TransferTokensTxParams{
+		FromAiToolID:      from.ID,
+		ToAiToolID:        to.ID,
+		Tokens:            1,
+		RecipientUsername: to.Username,
+		SenderEmail:       sender.Email,
+	})
+	require.ErrorIs(t, err, db.ErrInsufficientTokens)
+
+	var countAfter int
+	err = testDB.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM transfer_email_outbox WHERE recipient_username = $1`, to.Username).Scan(&countAfter)
+	require.NoError(t, err)
+	require.Equal(t, 1, countAfter)
+}
+
+func TestTransferEmailOutboxClaimAndRetry(t *testing.T) {
+	store := db.NewStore(testDB)
+	ctx := context.Background()
+
+	tool := util.RandomTool()
+	from := createAiToolForRandomUser(t, tool)
+	to := createAiToolForRandomUser(t, tool)
+	sender, err := store.GetUser(ctx, from.Username)
+	require.NoError(t, err)
+
+	result, err := store.TransferTokensTx(ctx, db.TransferTokensTxParams{
+		FromAiToolID:      from.ID,
+		ToAiToolID:        to.ID,
+		Tokens:            50,
+		RecipientUsername: to.Username,
+		SenderEmail:       sender.Email,
+	})
+	require.NoError(t, err)
+	outboxID := result.EmailOutbox.ID
+
+	claimed, err := store.ClaimTransferEmailOutbox(ctx, outboxID)
+	require.NoError(t, err)
+	require.Equal(t, "sending", claimed.Status)
+
+	_, err = store.ClaimTransferEmailOutbox(ctx, outboxID)
+	require.ErrorIs(t, err, sql.ErrNoRows)
+
+	err = store.ReleaseTransferEmailOutbox(ctx, outboxID)
+	require.NoError(t, err)
+
+	pending, err := store.ListPendingTransferEmailOutbox(ctx, db.ListPendingTransferEmailOutboxParams{
+		CreatedAt: time.Now(),
+		Limit:     20,
+	})
+	require.NoError(t, err)
+	require.True(t, outboxListed(pending, outboxID))
+
+	_, err = store.ClaimTransferEmailOutbox(ctx, outboxID)
+	require.NoError(t, err)
+	_, err = testDB.ExecContext(ctx, `UPDATE transfer_email_outbox SET updated_at = $1 WHERE id = $2`, time.Now().Add(-3*time.Minute), outboxID)
+	require.NoError(t, err)
+	err = store.ResetStaleTransferEmailOutbox(ctx, time.Now().Add(-2*time.Minute))
+	require.NoError(t, err)
+
+	released, err := store.ClaimTransferEmailOutbox(ctx, outboxID)
+	require.NoError(t, err)
+	require.Equal(t, "sending", released.Status)
+
+	err = store.MarkTransferEmailOutboxFailed(ctx, outboxID)
+	require.NoError(t, err)
+
+	pending, err = store.ListPendingTransferEmailOutbox(ctx, db.ListPendingTransferEmailOutboxParams{
+		CreatedAt: time.Now(),
+		Limit:     20,
+	})
+	require.NoError(t, err)
+	require.False(t, outboxListed(pending, outboxID))
+}
+
+func outboxListed(rows []db.TransferEmailOutbox, id int64) bool {
+	for _, row := range rows {
+		if row.ID == id {
+			return true
+		}
+	}
+	return false
 }

@@ -64,9 +64,11 @@ func (server *Server) createTokenTransfer(ctx *gin.Context) {
 	}
 
 	result, err := server.store.TransferTokensTx(ctx, db.TransferTokensTxParams{
-		FromAiToolID: req.FromAiToolID,
-		ToAiToolID:   req.ToAiToolID,
-		Tokens:       req.Tokens,
+		FromAiToolID:      req.FromAiToolID,
+		ToAiToolID:        req.ToAiToolID,
+		Tokens:            req.Tokens,
+		RecipientUsername: toAiTool.Username,
+		SenderEmail:       senderUser.Email,
 	})
 
 	if err != nil {
@@ -82,6 +84,7 @@ func (server *Server) createTokenTransfer(ctx *gin.Context) {
 	}
 
 	taskPayload := &worker.PayloadSendTransferEmail{
+		OutboxID:          result.EmailOutbox.ID,
 		RecipientUsername: toAiTool.Username,
 		SenderEmail:       senderUser.Email,
 		Tokens:            result.Transfer.Tokens,

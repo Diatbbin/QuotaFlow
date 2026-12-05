@@ -51,15 +51,18 @@ func (store *Store) execTx(ctx context.Context, fn func(*Queries) error) error {
 }
 
 type TransferTokensTxParams struct {
-	FromAiToolID int64 `json:"from_ai_tool_id"`
-	ToAiToolID   int64 `json:"to_ai_tool_id"`
-	Tokens       int64 `json:"tokens"`
+	FromAiToolID      int64  `json:"from_ai_tool_id"`
+	ToAiToolID        int64  `json:"to_ai_tool_id"`
+	Tokens            int64  `json:"tokens"`
+	RecipientUsername string `json:"recipient_username"`
+	SenderEmail       string `json:"sender_email"`
 }
 
 type TransferTokensTxResult struct {
-	Transfer   TokenTransfer `json:"transfer"`
-	FromAiTool AiTool        `json:"from_ai_tool"`
-	ToAiTool   AiTool        `json:"to_ai_tool"`
+	Transfer    TokenTransfer       `json:"transfer"`
+	FromAiTool  AiTool              `json:"from_ai_tool"`
+	ToAiTool    AiTool              `json:"to_ai_tool"`
+	EmailOutbox TransferEmailOutbox `json:"email_outbox"`
 }
 
 func (store *Store) TransferTokensTx(ctx context.Context, arg TransferTokensTxParams) (TransferTokensTxResult, error) {
@@ -116,6 +119,18 @@ func (store *Store) TransferTokensTx(ctx context.Context, arg TransferTokensTxPa
 		}
 		if err != nil {
 			return err
+		}
+
+		if arg.RecipientUsername != "" && arg.SenderEmail != "" {
+			result.EmailOutbox, err = q.CreateTransferEmailOutbox(ctx, CreateTransferEmailOutboxParams{
+				TransferID:        sql.NullInt64{Int64: result.Transfer.ID, Valid: true},
+				RecipientUsername: arg.RecipientUsername,
+				SenderEmail:       arg.SenderEmail,
+				Tokens:            arg.Tokens,
+			})
+			if err != nil {
+				return err
+			}
 		}
 
 		return nil
